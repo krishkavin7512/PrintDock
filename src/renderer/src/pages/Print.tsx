@@ -326,7 +326,7 @@ export function Print(): React.JSX.Element {
           </Field>
           <Field label="Paper size">
             <select className="select" value={opts.media} onChange={(e) => set('media', e.target.value)}>
-              {media.map((m) => <option key={m} value={m}>{mediaLabel(m)}{status?.mediaReady.includes(m) ? ' (loaded)' : ''}</option>)}
+              {media.map((m) => <option key={m} value={m}>{mediaLabel(m)}{status?.mediaReady.includes(m) ? ' (set on printer)' : ''}</option>)}
             </select>
           </Field>
           <Field label="Paper type">
@@ -378,6 +378,9 @@ export function Print(): React.JSX.Element {
             </button>
           )}
           {!status?.reachable && <span className="small muted">The printer is offline.</span>}
+          {status?.reasons.filter((r) => r.severity === 'error' || r.severity === 'warning').map((r) => (
+            <div key={r.keyword} className={`notice small ${r.severity === 'error' ? 'crit' : 'warn'}`}>{r.message}</div>
+          ))}
         </aside>
       </div>
       {viewing !== null && viewerItems.length > 0 && <Viewer items={viewerItems} start={viewing} onClose={() => setViewing(null)} />}

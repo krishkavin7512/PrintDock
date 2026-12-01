@@ -23,7 +23,7 @@ export const DEFAULT_PRESETS: PrintPreset[] = [
 ]
 
 export function defaultProfiles(folder: string): ScanProfile[] {
-  const base = { folder, filePattern: '{name} {date} {time}', afterScan: 'review' as const, area: 'a4', autoStraighten: true, removeBlank: false, doubleSided: false }
+  const base = { folder, filePattern: '{name} {date} {time}', afterScan: 'save' as const, area: 'a4', autoStraighten: true, removeBlank: false, doubleSided: false }
   return [
     { ...base, id: 'document', name: 'Document to PDF', emoji: '📄', source: 'Feeder', color: 'Grayscale8', dpi: 200, format: 'pdf', ocr: true, removeBlank: true },
     { ...base, id: 'colour-doc', name: 'Colour document', emoji: '🎨', source: 'Feeder', color: 'RGB24', dpi: 200, format: 'pdf', ocr: true },

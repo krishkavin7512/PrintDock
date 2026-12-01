@@ -60,11 +60,24 @@ export function Scan(): React.JSX.Element {
   const persisted = useRef(new Set<string>())
   const savedIds = useRef('')
 
-  // Load the chosen profile into the editable settings.
+  const freshName = (p: ScanProfile): string => expandPattern(p.filePattern, { name: p.name.replace(/ to PDF$/, ''), user: window.printdock.user })
+  const nameEdited = useRef(false)
+
+  // Load the chosen profile into the editable settings. When the same profile is saved
+  // (a new folder, auto-save switched), only those settings change.
   useEffect(() => {
     const p = profiles.find((x) => x.id === profileId) ?? profiles[0]
-    if (p) { setCfg({ ...p }); setFileName(expandPattern(p.filePattern, { name: p.name.replace(/ to PDF$/, ''), user: window.printdock.user })) }
+    if (!p) return
+    setCfg((c) => (c && c.id === p.id ? { ...c, folder: p.folder, afterScan: p.afterScan } : { ...p }))
+    if (cfg?.id !== p.id) setFileName(freshName(p))
   }, [profileId, settings?.profiles])
+
+  /** Remembers a setting in the current profile, so it sticks after a restart. */
+  async function keep(patch: Partial<ScanProfile>): Promise<void> {
+    if (!cfg || !settings) return
+    setCfg((c) => (c ? { ...c, ...patch } : c))
+    await saveSettings({ profiles: settings.profiles.map((p) => (p.id === cfg.id ? { ...p, ...patch } : p)) })
+  }
 
   // Bring back pages that were scanned but not saved before PrintDock last closed.
   const restoring = useRef(false)
@@ -180,6 +193,7 @@ export function Scan(): React.JSX.Element {
     setFlipWarning(null)
     setPhase('scanning')
     const doubleSided = cfg.doubleSided && cfg.source === 'Feeder'
+    if (!backs && !nameEdited.current) setFileName(freshName(cfg))
     if (!backs) setPages([])
     else setPages(fronts)
     const t0 = Date.now()
@@ -249,7 +263,7 @@ export function Scan(): React.JSX.Element {
     }
   }
 
-  async function save(open: boolean, list = pages): Promise<void> {
+  async function save(open: boolean, list = pages, replace?: string[]): Promise<void> {
     if (!cfg || !list.length) return
     setPhase('saving')
     const t0 = Date.now()
@@ -258,12 +272,13 @@ export function Scan(): React.JSX.Element {
       const files = await window.printdock.saveScan({
         pages: list.map((p) => ({ jpeg: p.jpeg, width: p.width, height: p.height, dpi: p.dpi })),
         format: cfg.format, ocr, folder: cfg.folder || settings!.scanFolder,
-        fileName: fileName.trim() || 'Scan', open
+        fileName: fileName.trim() || 'Scan', open, replace
       })
       void recordTiming({ kind: 'save', shape: { pages: list.length, ocr }, seconds: (Date.now() - t0) / 1000, at: Date.now() })
       savedIds.current = list.map((p) => p.id).join(',')
       setSaved(files)
-      toast(files.length === 1 ? `Saved ${files[0].split(/[\\/]/).pop()}` : `Saved ${files.length} files`)
+      nameEdited.current = false
+      if (!replace) toast(files.length === 1 ? `Saved ${files[0].split(/[\\/]/).pop()}` : `Saved ${files.length} files`)
     } catch (e) {
       toast(cleanError(e), 'crit')
     } finally {
@@ -271,6 +286,13 @@ export function Scan(): React.JSX.Element {
       setProgress(null)
     }
   }
+
+  useEffect(() => {
+    if (!cfg || cfg.afterScan === 'review' || !saved.length || phase !== 'idle' || !pages.length) return
+    if (pages.map((p) => p.id).join(',') === savedIds.current) return
+    const t = setTimeout(() => { void save(false, pages, saved) }, 1200)
+    return () => clearTimeout(t)
+  }, [pages, saved, phase, cfg?.afterScan])
 
   const replace = (id: string, img: ScanImage): void => setPages((ps) => ps.map((p) => (p.id === id ? img : p)))
   const move = (i: number, d: number): void => setPages((ps) => {
@@ -294,7 +316,8 @@ export function Scan(): React.JSX.Element {
     load: () => Promise.resolve(URL.createObjectURL(new Blob([p.jpeg.slice()], { type: 'image/jpeg' })))
   })), [pages])
 
-  const canScan = !!status?.reachable && phase === 'idle' && !!cfg
+  const feederEmpty = cfg?.source === 'Feeder' && !!status?.scanner && !status.scanner.adfLoaded
+  const canScan = !!status?.reachable && phase === 'idle' && !!cfg && !feederEmpty
   const sources = useMemo(() => [
     { value: 'Feeder' as const, label: 'Document feeder', disabled: !feederCaps && !!caps?.scanner },
     { value: 'Platen' as const, label: 'Glass' }
@@ -330,8 +353,10 @@ export function Scan(): React.JSX.Element {
             <Seg value={cfg.source} onChange={(v) => set('source', v)} options={sources} />
           </Field>
           {cfg.source === 'Feeder' && (
-            <div className={`notice ${status?.scanner?.adfLoaded ? 'ok' : ''}`}>
-              {status?.scanner?.adfLoaded ? 'Pages detected in the feeder.' : `Put up to ${caps?.scanner?.feederCapacity || 35} pages face up in the feeder on top.`}
+            <div className={`notice ${status?.scanner?.adfLoaded ? 'ok' : 'crit'}`}>
+              {status?.scanner?.adfLoaded
+                ? 'Pages detected in the feeder.'
+                : <span><b>No paper in the feeder.</b> Put up to {caps?.scanner?.feederCapacity || 35} pages on the document tray, face up, top edge into the feeder on the left.</span>}
             </div>
           )}
           <Field label="Colour">
@@ -356,8 +381,15 @@ export function Scan(): React.JSX.Element {
             <Toggle on={cfg.ocr && cfg.format === 'pdf'} disabled={cfg.format !== 'pdf'} onChange={(v) => set('ocr', v)} label="Searchable PDF (OCR)" hint="English and Tamil text becomes searchable and copyable" />
             <Toggle on={cfg.removeBlank} onChange={(v) => set('removeBlank', v)} label="Spot blank pages" hint="Marks them so you can delete them in one click" />
             <Toggle on={cfg.autoStraighten} onChange={(v) => set('autoStraighten', v)} label="Straighten and turn pages upright" hint="Fixes crooked and upside-down pages" />
+            <Toggle on={cfg.afterScan !== 'review'} onChange={(v) => void keep({ afterScan: v ? 'save' : 'review' })} label="Save automatically" hint={`Every scan is saved to ${(cfg.folder || settings.scanFolder).split(/[\\/]/).slice(-2).join('\\')} as soon as it's done; edits update the same file`} />
             <Toggle on={cfg.doubleSided && cfg.source === 'Feeder'} disabled={cfg.source !== 'Feeder'} onChange={(v) => set('doubleSided', v)} label="Double-sided pages" hint="Scans one side, then shows how to put the stack back for the other. Pages are put in order and turned upright automatically" />
           </div>
+          <Field label="Save scans to">
+            <div className="row" style={{ flexWrap: 'nowrap' }}>
+              <input className="input" value={cfg.folder || settings.scanFolder} readOnly title={cfg.folder || settings.scanFolder} />
+              <button className="btn icon" title="Choose the folder" onClick={async () => { const f = await window.printdock.pickFolder(cfg.folder || settings.scanFolder); if (f) await keep({ folder: f }) }}><FolderOpen size={16} /></button>
+            </div>
+          </Field>
           <div className="estimate">
             <Clock size={15} />
             <div>
@@ -403,7 +435,7 @@ export function Scan(): React.JSX.Element {
               <div className="row">
                 <button className="btn primary" disabled={!status?.scanner?.adfLoaded} onClick={() => void startScan(true)}>Scan the other sides</button>
                 <button className="btn" onClick={() => { setPhase('idle'); setFronts([]); setFlipWarning(null); setPages((ps) => noteBlanks(ps)) }}>Skip, one side only</button>
-                {!status?.scanner?.adfLoaded && <span className="small muted">Waiting for pages in the feeder…</span>}
+                {!status?.scanner?.adfLoaded && <span className="small" style={{ color: 'var(--crit)' }}>No paper in the feeder yet…</span>}
               </div>
             </div>
           )}
@@ -471,11 +503,11 @@ export function Scan(): React.JSX.Element {
           {pages.length > 0 && phase !== 'flip' && (
             <div className="card stack">
               <div className="grid cols-2">
-                <Field label="File name"><input className="input" value={fileName} onChange={(e) => setFileName(e.target.value)} /></Field>
+                <Field label="File name"><input className="input" value={fileName} onChange={(e) => { nameEdited.current = true; setFileName(e.target.value) }} /></Field>
                 <Field label="Folder">
                   <div className="row" style={{ flexWrap: 'nowrap' }}>
                     <input className="input" value={cfg.folder || settings.scanFolder} readOnly />
-                    <button className="btn icon" title="Change folder" onClick={async () => { const f = await window.printdock.pickFolder(cfg.folder || settings.scanFolder); if (f) set('folder', f) }}><FolderOpen size={16} /></button>
+                    <button className="btn icon" title="Change folder" onClick={async () => { const f = await window.printdock.pickFolder(cfg.folder || settings.scanFolder); if (f) await keep({ folder: f }) }}><FolderOpen size={16} /></button>
                   </div>
                 </Field>
               </div>
@@ -485,7 +517,7 @@ export function Scan(): React.JSX.Element {
                 {saved.length === 0 && <span className="small muted"><Clock size={13} style={{ verticalAlign: -2 }} /> about {formatDuration(saveEst.seconds)}{ocr ? ' with OCR' : ''}</span>}
                 {saved.length > 0 && (
                   <>
-                    <span className="pill ok">Saved</span>
+                    <span className="pill ok">{cfg.afterScan !== 'review' ? 'Saved automatically' : 'Saved'}</span>
                     <button className="btn ghost" onClick={() => void window.printdock.showInFolder(saved[0])}><FolderOpen size={15} />Show in folder</button>
                     <button className="btn ghost" onClick={() => run(async () => { if (!(await window.printdock.copyFile(saved[0]))) throw new Error('Could not copy the file') }, 'File copied. Paste it into WhatsApp, Gmail or a folder.')}><Copy size={15} />Copy file to share</button>
                   </>

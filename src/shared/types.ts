@@ -138,6 +138,8 @@ export interface SaveScanRequest {
   folder: string
   fileName: string
   open: boolean
+  /** Files written by an earlier save of the same scan, to overwrite after an edit. */
+  replace?: string[]
 }
 
 /* ------------------------------------------------------------- history & stats */

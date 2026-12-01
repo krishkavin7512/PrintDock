@@ -55,7 +55,7 @@ export function Home(): React.JSX.Element {
           </div>
           <div className="big-state">{st.text}</div>
           <dl className="kv">
-            <dt>Paper loaded</dt><dd>{status?.mediaReady.length ? status.mediaReady.map(mediaLabel).join(', ') : '–'}</dd>
+            <dt>Paper size set</dt><dd>{status?.mediaReady.length ? status.mediaReady.map(mediaLabel).join(', ') : '–'}</dd>
             <dt>Document feeder</dt><dd>{status?.scanner ? (status.scanner.adfLoaded ? <span className="pill accent">Pages loaded, ready to scan</span> : 'Empty') : '–'}</dd>
             <dt>Wi-Fi</dt><dd>{web?.signal != null ? <span className="row" style={{ gap: 6 }}><Wifi size={15} />Signal {web.signal}% · link quality {web.linkQuality}%</span> : '–'}</dd>
             <dt>Speed</dt><dd className="num">{status?.pagesPerMinute ? `${status.pagesPerMinute} pages/min black, ${status.pagesPerMinuteColor} colour` : '–'}</dd>

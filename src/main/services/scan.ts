@@ -76,17 +76,19 @@ export async function saveScan(req: SaveScanRequest, langs: string, progress: (p
       title: req.fileName, ocr: req.ocr, langs,
       onProgress: (done, total, phase) => progress({ phase: 'scanning', pages: Math.floor(done), message: `${phase}: page ${Math.min(total, Math.floor(done) + 1)} of ${total}` })
     })
-    const p = uniquePath(req.folder, req.fileName, '.pdf')
+    // Saving again after an edit overwrites the same file instead of making "Scan (2).pdf".
+    const p = req.replace?.[0] ?? uniquePath(req.folder, req.fileName, '.pdf')
     await fs.writeFile(p, bytes)
     files.push(p)
   } else {
+    for (const old of req.replace ?? []) await fs.rm(old, { force: true })
     for (let i = 0; i < req.pages.length; i++) {
       const p = uniquePath(req.folder, req.pages.length > 1 ? `${req.fileName} p${i + 1}` : req.fileName, '.jpg')
       await fs.writeFile(p, req.pages[i].jpeg)
       files.push(p)
     }
   }
-  await addHistory({ kind: 'scan', title: req.fileName, pages: req.pages.length, color: true, status: 'ok', file: files[0] })
+  if (!req.replace) await addHistory({ kind: 'scan', title: req.fileName, pages: req.pages.length, color: true, status: 'ok', file: files[0] })
   progress({ phase: 'done', pages: req.pages.length, message: 'Saved' })
   return files
 }

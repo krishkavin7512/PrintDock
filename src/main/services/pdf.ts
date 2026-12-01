@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { app } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -68,6 +69,9 @@ export interface BuildPdfOptions {
 }
 
 /** One page per scanned image, sized from its pixel dimensions and dpi; OCR text laid over it. */
+/** OCR text layers by page image, so saving the same pages again doesn't read them twice. */
+const ocrCache = new Map<string, Uint8Array>()
+
 export async function buildPdf(pages: PdfPageInput[], opts: BuildPdfOptions): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
   doc.setTitle(opts.title)
@@ -84,7 +88,13 @@ export async function buildPdf(pages: PdfPageInput[], opts: BuildPdfOptions): Pr
       page.drawImage(img, { x: 0, y: 0, width: wPt, height: hPt })
       if (useOcr) {
         opts.onProgress?.(i, pages.length, 'Reading text (OCR)')
-        const layer = await ocrTextLayer(p, opts.langs, (f) => opts.onProgress?.(i + f, pages.length, 'Reading text (OCR)')).catch(() => null)
+        // Pages already read once (an auto-saved scan being saved again after an edit) come from the cache.
+        const key = `${opts.langs}:${createHash('sha1').update(p.jpeg).digest('hex')}`
+        let layer = ocrCache.get(key) ?? null
+        if (!layer) {
+          layer = await ocrTextLayer(p, opts.langs, (f) => opts.onProgress?.(i + f, pages.length, 'Reading text (OCR)')).catch(() => null)
+          if (layer) { ocrCache.set(key, layer); if (ocrCache.size > 120) ocrCache.delete(ocrCache.keys().next().value!) }
+        }
         if (layer) {
           const src = await PDFDocument.load(layer)
           const [emb] = await doc.embedPdf(src, [0])

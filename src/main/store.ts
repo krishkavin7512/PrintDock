@@ -81,7 +81,13 @@ let history: HistoryEntry[] | null = null
 const MAX_HISTORY = 5000
 
 export function getHistory(): HistoryEntry[] {
-  history ??= readJson<HistoryEntry[]>('history.json', [])
+  if (!history) {
+    history = readJson<HistoryEntry[]>('history.json', [])
+    // A print still "pending" from an earlier run was never followed to the end (PrintDock was
+    // closed while it printed); after an hour it has long finished, so count it as printed.
+    const stale = Date.now() - 3600_000
+    history = history.map((h) => (h.status === 'pending' && h.at < stale ? { ...h, status: 'ok' } : h))
+  }
   return history
 }
 

@@ -72,7 +72,7 @@ export async function finishPrint(token: string, host: string, emit: (p: PrintPr
   const { begin } = p
   const entry = await addHistory({
     kind: 'print', title: begin.jobName, pages: begin.documentPages * Math.max(1, begin.options.copies),
-    color: begin.options.color === 'color', status: 'ok', file: begin.source, options: begin.options
+    color: begin.options.color === 'color', status: 'pending', file: begin.source, options: begin.options
   })
   try {
     emit({ token, phase: 'sending', sent: 0 })

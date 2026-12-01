@@ -152,7 +152,7 @@ export interface HistoryEntry {
   color: boolean
   at: number
   user: string
-  status: 'ok' | 'failed' | 'canceled'
+  status: 'ok' | 'failed' | 'canceled' | 'pending'
   file?: string
   jobId?: number
   options?: Partial<PrintOptions>

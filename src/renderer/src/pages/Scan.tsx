@@ -72,11 +72,11 @@ export function Scan(): React.JSX.Element {
     if (cfg?.id !== p.id) setFileName(freshName(p))
   }, [profileId, settings?.profiles])
 
-  /** Remembers a setting in the current profile, so it sticks after a restart. */
-  async function keep(patch: Partial<ScanProfile>): Promise<void> {
+  /** Remembers where and whether scans are saved, for every profile, so it sticks after a restart. */
+  async function keep(patch: Pick<Partial<ScanProfile>, 'folder' | 'afterScan'>): Promise<void> {
     if (!cfg || !settings) return
     setCfg((c) => (c ? { ...c, ...patch } : c))
-    await saveSettings({ profiles: settings.profiles.map((p) => (p.id === cfg.id ? { ...p, ...patch } : p)) })
+    await saveSettings({ profiles: settings.profiles.map((p) => ({ ...p, ...patch })), ...(patch.folder ? { scanFolder: patch.folder } : {}) })
   }
 
   // Bring back pages that were scanned but not saved before PrintDock last closed.

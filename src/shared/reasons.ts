@@ -42,5 +42,7 @@ export function parseReason(raw: string): StateReason | null {
 }
 
 export function parseReasons(list: string[]): StateReason[] {
-  return list.map(parseReason).filter((r): r is StateReason => r !== null)
+  const out = list.map(parseReason).filter((r): r is StateReason => r !== null)
+  // Out of paper is reported twice by the printer (media-empty and media-needed); keep the clearer one.
+  return out.some((r) => r.keyword === 'media-empty') ? out.filter((r) => r.keyword !== 'media-needed') : out
 }

@@ -362,7 +362,7 @@ export function Print(): React.JSX.Element {
             <div className="stack" style={{ gap: 6 }}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <span className="small row" style={{ gap: 6 }}><Loader2 size={14} className="spin" />{tracking.state}{tracking.jobIds.length > 1 ? ` (${tracking.done.length} of ${tracking.jobIds.length} done)` : ''}</span>
-                <span className="small muted num">{(now - tracking.started) / 1000 < tracking.estimate ? `about ${formatDuration(tracking.estimate - (now - tracking.started) / 1000)} left` : 'almost done'}</span>
+                <span className="small muted num">{status?.reasons.some((r) => r.severity === 'error') ? 'stopped: see below' : (now - tracking.started) / 1000 < tracking.estimate ? `about ${formatDuration(tracking.estimate - (now - tracking.started) / 1000)} left` : 'almost done'}</span>
               </div>
               <div className="progress"><div style={{ width: `${Math.min(97, ((now - tracking.started) / 1000 / tracking.estimate) * 100)}%` }} /></div>
             </div>

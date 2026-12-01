@@ -93,7 +93,7 @@ export function Jobs(): React.JSX.Element {
                   <td style={{ width: 28 }}>{h.kind === 'scan' ? <ScanLine size={16} /> : <Printer size={16} />}</td>
                   <td>{h.title}{h.options?.sides && h.options.sides !== 'one-sided' && <span className="pill" style={{ marginLeft: 8 }}>double-sided</span>}{h.color === false && <span className="pill" style={{ marginLeft: 8 }}>B&W</span>}</td>
                   <td className="num">{h.pages}</td>
-                  <td><span className={`pill ${h.status === 'ok' ? 'ok' : h.status === 'failed' ? 'crit' : ''}`}>{h.status === 'ok' ? (h.kind === 'scan' ? 'Saved' : 'Printed') : h.status === 'failed' ? 'Failed' : 'Canceled'}</span></td>
+                  <td><span className={`pill ${h.status === 'ok' ? 'ok' : h.status === 'failed' ? 'crit' : h.status === 'pending' ? 'accent' : ''}`}>{h.status === 'ok' ? (h.kind === 'scan' ? 'Saved' : 'Printed') : h.status === 'pending' ? 'Printing' : h.status === 'failed' ? 'Failed' : 'Canceled'}</span></td>
                   <td className="muted" title={new Date(h.at).toLocaleString()}>{timeAgo(h.at)}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {h.file && !h.file.includes(', ') && <button className="btn ghost icon" title="Show in folder" onClick={() => void window.printdock.showInFolder(h.file!)}><FolderOpen size={15} /></button>}

@@ -1,7 +1,7 @@
 {
   "name": "printdock",
   "productName": "PrintDock",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "A home control centre for the Canon PIXMA G4780: scan, print, ink, maintenance and settings over Wi-Fi.",
   "author": "Kavin Krish",
   "license": "MIT",

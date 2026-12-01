@@ -94,7 +94,7 @@ export function Home(): React.JSX.Element {
                   <td style={{ width: 28 }}>{h.kind === 'scan' ? <ScanLine size={16} /> : h.kind === 'print' ? <Printer size={16} /> : <FileText size={16} />}</td>
                   <td>{h.title}</td>
                   <td className="muted num">{h.pages} page{h.pages === 1 ? '' : 's'}</td>
-                  <td><span className={`pill ${h.status === 'ok' ? 'ok' : h.status === 'failed' ? 'crit' : ''}`}>{h.status === 'ok' ? (h.kind === 'scan' ? 'Saved' : 'Printed') : h.status}</span></td>
+                  <td><span className={`pill ${h.status === 'ok' ? 'ok' : h.status === 'failed' ? 'crit' : h.status === 'pending' ? 'accent' : ''}`}>{h.status === 'ok' ? (h.kind === 'scan' ? 'Saved' : 'Printed') : h.status === 'pending' ? 'Printing' : h.status === 'failed' ? 'Failed' : 'Canceled'}</span></td>
                   <td className="muted" style={{ textAlign: 'right' }}>{timeAgo(h.at)}</td>
                 </tr>
               ))}

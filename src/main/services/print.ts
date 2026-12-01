@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { PWG_SYNC } from '@shared/pwg'
 import type { PrintOptions } from '@shared/types'
+import type { PrintShape } from '@shared/estimate'
 import { getJobs, printRasterFile } from '../printer/ipp-client'
-import { addHistory, currentUser, patchHistory } from '../store'
+import { addHistory, addTiming, currentUser, patchHistory } from '../store'
 
 export interface PrintBegin {
   jobName: string
@@ -16,6 +17,8 @@ export interface PrintBegin {
   documentPages: number
   source: string
   size: { widthHmm: number; heightHmm: number }
+  /** What the time estimate was based on, so the real duration can correct it. */
+  shape?: PrintShape
 }
 
 export interface PrintProgress {
@@ -32,6 +35,7 @@ interface Pending {
   stream: WriteStream
   begin: PrintBegin
   controller: AbortController
+  startedAt: number
 }
 
 const pending = new Map<string, Pending>()
@@ -41,7 +45,7 @@ export function beginPrint(b: PrintBegin): string {
   const file = join(tmpdir(), `printdock-${token}.pwg`)
   const stream = createWriteStream(file)
   stream.write(PWG_SYNC)
-  pending.set(token, { file, stream, begin: b, controller: new AbortController() })
+  pending.set(token, { file, stream, begin: b, controller: new AbortController(), startedAt: Date.now() })
   return token
 }
 
@@ -76,8 +80,12 @@ export async function finishPrint(token: string, host: string, emit: (p: PrintPr
       (sent, total) => emit({ token, phase: 'sending', sent, total }), p.controller.signal)
     await patchHistory(entry.id, { jobId })
     emit({ token, phase: 'queued', jobId })
+    const { startedAt } = p
     void follow(host, jobId, token, emit).then(async (final) => {
       await patchHistory(entry.id, { status: final === 'completed' ? 'ok' : final === 'canceled' ? 'canceled' : 'failed' })
+      if (final === 'completed' && begin.shape) {
+        await addTiming({ kind: 'print', shape: begin.shape, seconds: (Date.now() - startedAt) / 1000, at: Date.now() })
+      }
       onDone(final === 'completed', begin.jobName)
     })
     return jobId

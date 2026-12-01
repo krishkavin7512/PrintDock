@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { defaultSettings } from '@shared/defaults'
 import type { AppSettings, HistoryEntry, InkSample } from '@shared/types'
+import type { TimingSample } from '@shared/estimate'
 
 /**
  * Per-Windows-user storage. app.getPath('userData') lives under the signed-in
@@ -154,4 +155,21 @@ export function getPrinterLogin(): PrinterLogin | null {
 export async function setPrinterLogin(v: PrinterLogin | null): Promise<void> {
   if (v) await writeJson('printer-login.json', v)
   else await fs.rm(file('printer-login.json'), { force: true })
+}
+
+/* ------------------------------------------------------------ job timings */
+
+let timings: TimingSample[] | null = null
+const MAX_TIMINGS = 300
+
+/** Real durations of finished jobs, used to correct the time estimates. */
+export function getTimings(): TimingSample[] {
+  if (!timings) timings = readJson<TimingSample[]>('timings.json', [])
+  return timings
+}
+
+export async function addTiming(sample: TimingSample): Promise<void> {
+  if (!(sample.seconds > 0) || sample.seconds > 6 * 3600) return
+  timings = [...getTimings(), sample].slice(-MAX_TIMINGS)
+  await writeJson('timings.json', timings)
 }

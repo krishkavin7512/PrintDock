@@ -53,6 +53,13 @@ const api = {
   setDeviceSettings: (patch: unknown) => invoke('rui:set', patch),
   runPrinterJob: (cgi: string) => invoke('rui:job', cgi),
   cancelPrinterJob: () => invoke('rui:cancel'),
+
+  draftPut: (id: string, jpeg: Uint8Array) => invoke('draft:put', id, jpeg),
+  draftManifest: (m: unknown) => invoke('draft:manifest', m),
+  draftLoad: () => invoke('draft:load'),
+  draftClear: () => invoke('draft:clear'),
+  timings: () => invoke('timings:list'),
+  addTiming: (sample: unknown) => invoke('timings:add', sample),
   windowControls: (action: string) => invoke('window:control', action),
 
   checkUpdates: () => invoke('update:check'),

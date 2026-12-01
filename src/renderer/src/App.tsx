@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Activity, BarChart3, Home as HomeIcon, ListOrdered, Printer, ScanLine, Settings as SettingsIcon, Wrench } from 'lucide-react'
 import { AppProvider, useApp, type Page } from './state'
 import { StatusPill } from './components'
@@ -22,9 +23,14 @@ const NAV: { id: Page; label: string; icon: React.JSX.Element }[] = [
   { id: 'settings', label: 'App settings', icon: <SettingsIcon size={18} /> }
 ]
 
+/** Pages that hold work in progress (scanned pages, open files, running jobs) stay alive when you switch tabs. */
+const KEEP_ALIVE: Page[] = ['scan', 'print']
+
 function Shell(): React.JSX.Element {
   const { page, go, status, toasts } = useApp()
   const problems = status?.reasons.filter((r) => r.severity === 'error').length ?? 0
+  const [visited, setVisited] = useState<Page[]>([])
+  useEffect(() => { if (KEEP_ALIVE.includes(page)) setVisited((v) => (v.includes(page) ? v : [...v, page])) }, [page])
   return (
     <div className="app">
       <header className="titlebar">
@@ -44,8 +50,8 @@ function Shell(): React.JSX.Element {
       </nav>
       <main className="content">
         {page === 'home' && <Home />}
-        {page === 'scan' && <Scan />}
-        {page === 'print' && <Print />}
+        {(page === 'scan' || visited.includes('scan')) && <div hidden={page !== 'scan'}><Scan /></div>}
+        {(page === 'print' || visited.includes('print')) && <div hidden={page !== 'print'}><Print /></div>}
         {page === 'jobs' && <Jobs />}
         {page === 'maintenance' && <Maintenance />}
         {page === 'printer' && <PrinterPage />}

@@ -10,7 +10,9 @@ import {
   cancelPrinterJob, closePrinterSession, getDeviceSettings, getWebInfo, openDriverMaintenance, openPrinterWebPage,
   printerLogin, printerLoginState, printerLogout, runPrinterJob, setDeviceSettings
 } from './printer/rui'
-import { clearHistory, currentUser, getHistory, getInkSamples, getSettings, recordInk, updateSettings } from './store'
+import { addTiming, clearHistory, currentUser, getHistory, getInkSamples, getSettings, getTimings, recordInk, updateSettings } from './store'
+import { clearDraft, loadDraft, putDraftImage, writeDraftManifest, type DraftManifest } from './services/drafts'
+import type { TimingSample } from '@shared/estimate'
 import { deliver, evaluate, onNotificationClick } from './services/notify'
 import { cancelScan, saveScan, startScan, type StartScan } from './services/scan'
 import { detectOrientation, recognizeText } from './services/pdf'
@@ -19,7 +21,8 @@ import { abortPrint, appendPrint, beginPrint, finishPrint, type PrintBegin } fro
 import { createTray, trayIconPath, updateTray, type TrayActions } from './tray'
 import { initUpdater } from './updater'
 
-app.setAppUserModelId('in.kavinkrish.printdock')
+// The development build gets its own taskbar identity so Windows never caches Electron's icon for the real app.
+app.setAppUserModelId(app.isPackaged ? 'in.kavinkrish.printdock' : 'in.kavinkrish.printdock.dev')
 if (!app.requestSingleInstanceLock()) app.quit()
 
 const startHidden = process.argv.includes('--hidden')
@@ -39,11 +42,17 @@ function overlayColors(): { color: string; symbolColor: string; height: number }
   return { color: dark ? '#14181c' : '#f4f6f6', symbolColor: dark ? '#e6ebee' : '#1a2329', height: 40 }
 }
 
+function appIconPath(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'icon.ico') : join(app.getAppPath(), 'build', 'icon.ico')
+}
+
 function createWindow(show: boolean): BrowserWindow {
   const w = new BrowserWindow({
     width: 1220, height: 800, minWidth: 940, minHeight: 620,
     show: false,
     title: 'PrintDock',
+    // Set explicitly so the taskbar shows PrintDock's icon, not Electron's.
+    icon: appIconPath(),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#14181c' : '#f4f6f6',
     titleBarStyle: 'hidden',
     titleBarOverlay: overlayColors(),
@@ -152,6 +161,16 @@ handle('rui:settings', () => getDeviceSettings(monitor.host))
 handle('rui:set', (_e, patch: PrinterDeviceSettingsPatch) => setDeviceSettings(monitor.host, patch))
 handle('rui:job', (_e, cgi: string) => runPrinterJob(monitor.host, cgi, (p) => send('printer-job', p)))
 handle('rui:cancel', () => cancelPrinterJob(monitor.host))
+
+// Unsaved scans survive quitting and restarts.
+handle('draft:put', (_e, id: string, jpeg: Uint8Array) => putDraftImage(id, jpeg))
+handle('draft:manifest', (_e, m: DraftManifest) => writeDraftManifest(m))
+handle('draft:load', () => loadDraft())
+handle('draft:clear', () => clearDraft())
+
+// Real job durations for the time estimates.
+handle('timings:list', () => getTimings())
+handle('timings:add', (_e, sample: TimingSample) => addTiming(sample))
 
 handle('scan:start', (_e, args: StartScan) =>
   startScan(monitor.host, args, (p) => send('scan-progress', p), (p) => send('scan-page', p)))

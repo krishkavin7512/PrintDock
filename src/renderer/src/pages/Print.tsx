@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FilePlus2, FileText, ImageIcon, Loader2, Minus, Plus, Printer, Save, Trash2, X } from 'lucide-react'
+import { Clock, FilePlus2, FileText, ImageIcon, Loader2, Minus, Plus, Printer, Save, Trash2, X } from 'lucide-react'
 import { DEFAULT_PRINT_OPTIONS, parsePageRange } from '@shared/defaults'
 import { MEDIA_TYPE_LABELS, mediaLabel, mediaTypeLabel, parseMediaKeyword, PHOTO_LAYOUTS } from '@shared/media'
 import type { PrintOptions, PrintPreset } from '@shared/types'
 import type { PrintProgressEvent } from '../../../preload/api'
+import { estimatePrint, formatDuration, type Estimate } from '@shared/estimate'
 import { cleanError, useApp } from '../state'
 import { Field, Seg, Toggle } from '../components'
 import { loadImage, loadPdf, placeContent, type LoadedDoc, type PageSource } from '../lib/document'
-import { planFaces, runPrint } from '../lib/printing'
+import { planFaces, printShape, runPrint } from '../lib/printing'
+import { refreshTimings, useTimings } from '../lib/timings'
+import { DuplexPreview, SidesPicker } from '../animations'
+import { Viewer, type ViewerItem } from '../Viewer'
+
+/** Jobs that have left this PC and are printing, followed until the printer says they're done. */
+interface Tracking { jobIds: number[]; done: number[]; started: number; estimate: number; state: string }
 import { cellsPerPage, layoutPages } from '../lib/layouts'
 
 export function Print(): React.JSX.Element {
@@ -24,6 +31,11 @@ export function Print(): React.JSX.Element {
   const [job, setJob] = useState<{ stage: string; page: number; total: number; sent?: number; size?: number } | null>(null)
   const abort = useRef<AbortController | null>(null)
   const preview = useRef<HTMLCanvasElement>(null)
+  const timings = useTimings()
+  const [faceThumbs, setFaceThumbs] = useState<(string | null)[]>([])
+  const [viewing, setViewing] = useState<number | null>(null)
+  const [tracking, setTracking] = useState<Tracking | null>(null)
+  const [now, setNow] = useState(Date.now())
 
   const doc = docs.find((d) => d.id === active) ?? docs[0]
   const allImages = docs.length > 0 && docs.every((d) => d.kind === 'image')
@@ -91,6 +103,63 @@ export function Print(): React.JSX.Element {
   const rangeError = faces === null
   const sheets = faces ? Math.ceil(faces.length / (opts.sides === 'one-sided' ? 1 : 2)) : 0
 
+  // Thumbnails of the first printed faces, for the "how it comes out" animation.
+  useEffect(() => {
+    let live = true
+    const first = (faces ?? []).slice(0, 6)
+    const docThumbs = layoutPagesState ? null : thumbs[doc?.id ?? '']
+    void Promise.all(first.map((f) => {
+      if (f === null) return Promise.resolve(null)
+      if (docThumbs?.[f]) return Promise.resolve(docThumbs[f])
+      return sources[f] ? sources[f].thumbnail(240).catch(() => null) : Promise.resolve(null)
+    })).then((t) => { if (live) setFaceThumbs(t) })
+    return () => { live = false }
+  }, [faces, sources, thumbs, doc?.id, layoutPagesState])
+
+  // Time estimate for everything that will be sent, corrected by this PC's past jobs.
+  const ppm = status?.pagesPerMinute || 9
+  const ppmColor = status?.pagesPerMinuteColor || 4
+  const estimate: Estimate | null = useMemo(() => {
+    const counts = layoutPagesState ? [layoutPagesState.length] : docs.map((d) => d.pages.length)
+    let seconds = 0, learnedFrom = 0
+    for (const c of counts) {
+      const shape = printShape(c, opts)
+      if (!shape) return null
+      const e = estimatePrint(shape, timings, { ppm, ppmColor })
+      seconds += e.seconds
+      learnedFrom = Math.max(learnedFrom, e.learnedFrom)
+    }
+    return counts.length ? { seconds, learnedFrom } : null
+  }, [docs, layoutPagesState, opts, timings, ppm, ppmColor])
+
+  // Follow sent jobs until the printer finishes them, even while you're on another tab.
+  useEffect(() => window.printdock.on('print-progress', (p: PrintProgressEvent) => {
+    if (p.jobId == null) return
+    setTracking((t) => {
+      if (!t || !t.jobIds.includes(p.jobId!)) return t
+      if (p.phase === 'done' || p.phase === 'canceled' || p.phase === 'error') {
+        const done = t.done.includes(p.jobId!) ? t.done : [...t.done, p.jobId!]
+        if (done.length === t.jobIds.length) {
+          refreshTimings()
+          return null
+        }
+        return { ...t, done }
+      }
+      return { ...t, state: p.phase === 'printing' ? 'Printing' : 'Waiting in the printer queue' }
+    })
+  }), [])
+  useEffect(() => {
+    if (!tracking && !job) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [tracking, job])
+
+  const viewerItems = useMemo<ViewerItem[]>(() => sources.map((src, i) => ({
+    key: `${doc?.id ?? 'layout'}-${i}`,
+    label: layoutPagesState ? `Sheet ${i + 1}` : `Page ${i + 1}`,
+    load: () => src.thumbnail(2000)
+  })), [sources, doc?.id, layoutPagesState])
+
   // Draw a small preview of the first face with the current options.
   useEffect(() => {
     const c = preview.current
@@ -118,11 +187,14 @@ export function Print(): React.JSX.Element {
       const batches = layoutPagesState
         ? [{ name: `${layout!.label}`, source: docs.map((d) => d.path).join(', '), pages: layoutPagesState }]
         : (doc ? docs : []).map((d) => ({ name: d.name, source: d.path, pages: d.pages }))
+      const started = Date.now()
+      const jobIds: number[] = []
       for (const b of batches) {
-        await runPrint({ jobName: b.name, source: b.source, pages: b.pages, options: opts, sheetBack: caps.sheetBack },
+        jobIds.push(await runPrint({ jobName: b.name, source: b.source, pages: b.pages, options: opts, sheetBack: caps.sheetBack },
           (p) => setJob({ stage: p.stage === 'rendering' ? `Preparing ${b.name}` : p.stage === 'sending' ? 'Sending to printer' : 'Sent', page: p.page, total: p.total }),
-          abort.current.signal)
+          abort.current.signal))
       }
+      setTracking({ jobIds, done: [], started, estimate: estimate?.seconds ?? 60, state: 'Waiting in the printer queue' })
       toast(batches.length === 1 ? 'Sent to the printer' : `${batches.length} files sent to the printer`)
     } catch (e) {
       if (!abort.current.signal.aborted) toast(cleanError(e), 'crit')
@@ -207,10 +279,19 @@ export function Print(): React.JSX.Element {
                   {(layoutPagesState ? [] : thumbs[doc?.id ?? ''] ?? []).map((t, i) => {
                     let inRange = true
                     try { inRange = parsePageRange(opts.pageRange, sources.length).includes(i) } catch { /* invalid range shown elsewhere */ }
-                    return <div key={i} className="thumb" style={{ opacity: inRange ? 1 : 0.35 }}><div className="img"><img src={t} alt={`Page ${i + 1}`} /><span className="n">{i + 1}</span></div></div>
+                    return <div key={i} className="thumb" style={{ opacity: inRange ? 1 : 0.35 }}><div className="img" style={{ cursor: 'zoom-in' }} title="View full screen" onClick={() => setViewing(i)}><img src={t} alt={`Page ${i + 1}`} /><span className="n">{i + 1}</span></div></div>
                   })}
-                  {layoutPagesState && <p className="small muted">{layoutPagesState.length} composed sheet{layoutPagesState.length === 1 ? '' : 's'}</p>}
+                  {layoutPagesState && <p className="small muted">{layoutPagesState.length} composed sheet{layoutPagesState.length === 1 ? '' : 's'} <button className="btn ghost small" onClick={() => setViewing(0)}>View</button></p>}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {sources.length > 0 && faces && (
+            <div className="card">
+              <div className="card-head"><h2>How it comes out</h2><span className="muted small">{sheets} sheet{sheets === 1 ? '' : 's'}</span></div>
+              <div style={opts.color === 'monochrome' ? { filter: 'grayscale(1)' } : undefined}>
+                <DuplexPreview faces={faceThumbs} sides={opts.sides} />
               </div>
             </div>
           )}
@@ -229,7 +310,7 @@ export function Print(): React.JSX.Element {
             <Field label="Pages"><input className="input" placeholder="All, or e.g. 1-3, 5" value={opts.pageRange} onChange={(e) => set('pageRange', e.target.value)} style={rangeError ? { borderColor: 'var(--crit)' } : undefined} /></Field>
           </div>
           <Field label="Sides">
-            <Seg value={opts.sides} onChange={(v) => set('sides', v)} options={[{ value: 'one-sided', label: 'One side' }, { value: 'two-sided-long-edge', label: 'Both, book' }, { value: 'two-sided-short-edge', label: 'Both, flip up' }]} />
+            <SidesPicker value={opts.sides} onChange={(v) => set('sides', v)} />
           </Field>
           <Field label="Colour">
             <Seg value={opts.color} onChange={(v) => set('color', v)} options={[{ value: 'color', label: 'Colour' }, { value: 'monochrome', label: 'Black & white' }]} />
@@ -261,6 +342,24 @@ export function Print(): React.JSX.Element {
             <span className="muted small num">{faces ? `${faces.filter((f) => f !== null).length} page${faces.length === 1 ? '' : 's'} on ${sheets} sheet${sheets === 1 ? '' : 's'}` : ''}</span>
             <button className="btn ghost small" onClick={() => void savePreset()}><Save size={14} />Save preset</button>
           </div>
+          {estimate && docs.length > 0 && (
+            <div className="estimate">
+              <Clock size={15} />
+              <div>
+                <span>About <b>{formatDuration(estimate.seconds)}</b> to print{docs.length > 1 && !layoutPagesState ? ` all ${docs.length} files` : ''}</span>
+                <div className="small muted">{estimate.learnedFrom ? `Learned from ${estimate.learnedFrom} of your print jobs.` : `From the printer's rated speed (${ppm} pages a minute black, ${ppmColor} colour). It gets more accurate as you print.`}</div>
+              </div>
+            </div>
+          )}
+          {tracking && (
+            <div className="stack" style={{ gap: 6 }}>
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <span className="small row" style={{ gap: 6 }}><Loader2 size={14} className="spin" />{tracking.state}{tracking.jobIds.length > 1 ? ` (${tracking.done.length} of ${tracking.jobIds.length} done)` : ''}</span>
+                <span className="small muted num">{(now - tracking.started) / 1000 < tracking.estimate ? `about ${formatDuration(tracking.estimate - (now - tracking.started) / 1000)} left` : 'almost done'}</span>
+              </div>
+              <div className="progress"><div style={{ width: `${Math.min(97, ((now - tracking.started) / 1000 / tracking.estimate) * 100)}%` }} /></div>
+            </div>
+          )}
           {job ? (
             <div className="stack" style={{ gap: 8 }}>
               <div className="row" style={{ justifyContent: 'space-between' }}><span className="small">{job.stage}{job.stage.startsWith('Preparing') ? ` (page ${job.page} of ${job.total})` : ''}</span><button className="btn ghost icon" title="Cancel" onClick={() => abort.current?.abort()}><X size={15} /></button></div>
@@ -274,6 +373,7 @@ export function Print(): React.JSX.Element {
           {!status?.reachable && <span className="small muted">The printer is offline.</span>}
         </aside>
       </div>
+      {viewing !== null && viewerItems.length > 0 && <Viewer items={viewerItems} start={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }

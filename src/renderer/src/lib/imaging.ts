@@ -146,13 +146,54 @@ export async function straighten(img: ScanImage): Promise<ScanImage> {
   return a === 0 ? img : rotateFine(img, a)
 }
 
-/** Interleaves a manual double-sided scan: fronts in order, backs scanned in reverse. */
-export function interleave<T>(fronts: T[], backsReversed: T[]): T[] {
-  const backs = [...backsReversed].reverse()
-  const out: T[] = []
-  for (let i = 0; i < Math.max(fronts.length, backs.length); i++) {
-    if (fronts[i]) out.push(fronts[i])
-    if (backs[i]) out.push(backs[i])
-  }
-  return out
+/** Rebuilds a page saved in the scan draft (same id, fresh thumbnail). */
+export async function fromStored(meta: { id: string; width: number; height: number; dpi: number; blank?: boolean }, jpeg: Uint8Array): Promise<ScanImage> {
+  const bmp = await decode(jpeg)
+  const img: ScanImage = { id: meta.id, jpeg, width: bmp.width, height: bmp.height, dpi: meta.dpi, thumb: thumbOf(bmp, bmp.width, bmp.height), blank: meta.blank }
+  bmp.close()
+  return img
+}
+
+/** A tiny greyscale fingerprint (24 x 32) for comparing two scans of the same sheet side. */
+export async function fingerprint(img: ScanImage): Promise<Float32Array> {
+  const bmp = await decode(img.jpeg)
+  const c = document.createElement('canvas')
+  c.width = 24; c.height = 32
+  const ctx = c.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(bmp, 0, 0, 24, 32)
+  bmp.close()
+  const d = ctx.getImageData(0, 0, 24, 32).data
+  const g = new Float32Array(24 * 32)
+  let mean = 0
+  for (let i = 0; i < g.length; i++) { g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; mean += g[i] }
+  mean /= g.length
+  let sd = 0
+  for (const v of g) sd += (v - mean) ** 2
+  sd = Math.sqrt(sd / g.length) || 1
+  for (let i = 0; i < g.length; i++) g[i] = (g[i] - mean) / sd
+  return g
+}
+
+/** Correlation of two fingerprints, also trying the second one upside down. 1 = identical. */
+export function sameSide(a: Float32Array, b: Float32Array): number {
+  let direct = 0, flipped = 0
+  for (let i = 0; i < a.length; i++) { direct += a[i] * b[i]; flipped += a[i] * b[a.length - 1 - i] }
+  return Math.max(direct, flipped) / a.length
+}
+
+/** The top and bottom of a page (where page numbers live), stacked into one small image for OCR. */
+export async function headerFooterStrip(img: ScanImage, fraction = 0.12): Promise<Uint8Array> {
+  const bmp = await decode(img.jpeg)
+  const band = Math.round(bmp.height * fraction)
+  const gap = 40
+  const c = document.createElement('canvas')
+  c.width = bmp.width
+  c.height = band * 2 + gap
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, c.width, c.height)
+  ctx.drawImage(bmp, 0, 0, bmp.width, band, 0, 0, bmp.width, band)
+  ctx.drawImage(bmp, 0, bmp.height - band, bmp.width, band, 0, band + gap, bmp.width, band)
+  bmp.close()
+  return encode(c, 0.85)
 }

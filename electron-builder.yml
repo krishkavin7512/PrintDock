@@ -12,6 +12,8 @@ extraResources:
     to: tessdata
   - from: build/tray
     to: tray
+  - from: build/icon.ico
+    to: icon.ico
 asarUnpack:
   - node_modules/tesseract.js/**
   - node_modules/tesseract.js-core/**
@@ -19,7 +21,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  icon: build/icon.png
+  icon: build/icon.ico
   artifactName: PrintDock-Setup-${version}.${ext}
 nsis:
   oneClick: false

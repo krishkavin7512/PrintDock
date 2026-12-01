@@ -2,6 +2,7 @@ import { PwgPageEncoder } from '@shared/pwg'
 import { pageGeometry, parseMediaKeyword } from '@shared/media'
 import { parsePageRange } from '@shared/defaults'
 import type { PrintOptions } from '@shared/types'
+import { areaVsA4, type PrintShape } from '@shared/estimate'
 import { placeContent, type PageSource } from './document'
 
 const DPI = 600 // the G4780 only accepts 600 dpi raster
@@ -14,6 +15,23 @@ export interface PrintJobInput {
   options: PrintOptions
   /** pwg-raster-document-sheet-back from the printer ("rotated" for the G4780). */
   sheetBack: string
+}
+
+/** What a job looks like for the time estimate. */
+export function printShape(pageCount: number, o: PrintOptions): PrintShape | null {
+  let faces: (number | null)[]
+  try { faces = planFaces(pageCount, o) } catch { return null }
+  const size = parseMediaKeyword(o.media)
+  const duplex = o.sides !== 'one-sided'
+  return {
+    faces: faces.length,
+    sheets: Math.ceil(faces.length / (duplex ? 2 : 1)),
+    color: o.color === 'color',
+    duplex,
+    quality: o.quality,
+    photo: o.borderless || (o.mediaType !== 'stationery' && !!o.mediaType),
+    area: size ? areaVsA4(size.widthMm, size.heightMm) : 1
+  }
 }
 
 export interface PrintRunProgress {
@@ -45,7 +63,7 @@ export async function runPrint(input: PrintJobInput, onProgress: (p: PrintRunPro
   const documentPages = new Set(faces.filter((f): f is number => f !== null)).size
   const token = await window.printdock.printBegin({
     jobName: input.jobName, options: o, rasterPages: faces.length, documentPages, source: input.source,
-    size: { widthHmm: g.widthHmm, heightHmm: g.heightHmm }
+    size: { widthHmm: g.widthHmm, heightHmm: g.heightHmm }, shape: printShape(input.pages.length, o) ?? undefined
   })
   const canvas = document.createElement('canvas')
   canvas.width = g.widthPx

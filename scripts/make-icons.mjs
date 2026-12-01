@@ -59,6 +59,23 @@ const app = [tile('#103a44'), ...glyph()]
 writeFileSync('build/icon.png', render(512, app))
 writeFileSync('src/renderer/src/assets/icon.png', render(128, app))
 
+// Windows icon with every size the taskbar, title bar, Start menu and Explorer ask for.
+// Each entry is a PNG, which Windows has read inside .ico files since Vista.
+const icoSizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
+const pngs = icoSizes.map((s) => render(s, app))
+const header = Buffer.alloc(6 + 16 * pngs.length)
+header.writeUInt16LE(0, 0); header.writeUInt16LE(1, 2); header.writeUInt16LE(pngs.length, 4)
+let offset = header.length
+pngs.forEach((png, i) => {
+  const e = 6 + i * 16, s = icoSizes[i]
+  header.writeUInt8(s >= 256 ? 0 : s, e); header.writeUInt8(s >= 256 ? 0 : s, e + 1)
+  header.writeUInt8(0, e + 2); header.writeUInt8(0, e + 3)
+  header.writeUInt16LE(1, e + 4); header.writeUInt16LE(32, e + 6)
+  header.writeUInt32LE(png.length, e + 8); header.writeUInt32LE(offset, e + 12)
+  offset += png.length
+})
+writeFileSync('build/icon.ico', Buffer.concat([header, ...pngs]))
+
 const tray = (bg, dot) => [tile(bg), ...glyph(), ...(dot ? [{ shape: circle(0.8, 0.2, 0.17), color: '#ffffff' }, { shape: circle(0.8, 0.2, 0.13), color: dot }] : [])]
 for (const [name, bg, dot] of [['tray', '#103a44'], ['tray-offline', '#5b6670'], ['tray-alert', '#103a44', '#f08a24']]) {
   writeFileSync(`build/tray/${name}.png`, render(32, tray(bg, dot)))

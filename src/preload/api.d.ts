@@ -4,6 +4,8 @@ import type {
   PrintOptions, SaveScanRequest, ScanProgress, UpdateState
 } from '../shared/types'
 import type { ScanColor, ScanSource } from '../shared/escl'
+import type { PrintShape, TimingSample } from '../shared/estimate'
+import type { DraftManifest } from '../main/services/drafts'
 
 export interface StartScanArgs {
   source: ScanSource
@@ -21,6 +23,7 @@ export interface PrintBeginArgs {
   documentPages: number
   source: string
   size: { widthHmm: number; heightHmm: number }
+  shape?: PrintShape
 }
 
 export interface PrintProgressEvent {
@@ -100,6 +103,14 @@ export interface PrintDockApi {
   setDeviceSettings(patch: PrinterDeviceSettingsPatch): Promise<PrinterDeviceSettings>
   runPrinterJob(cgi: string): Promise<PrinterJobResult>
   cancelPrinterJob(): Promise<void>
+
+  /** Unsaved scans kept on disk until saved or cleared. */
+  draftPut(id: string, jpeg: Uint8Array): Promise<void>
+  draftManifest(m: DraftManifest): Promise<void>
+  draftLoad(): Promise<{ manifest: DraftManifest; images: Record<string, Uint8Array> } | null>
+  draftClear(): Promise<void>
+  timings(): Promise<TimingSample[]>
+  addTiming(sample: TimingSample): Promise<void>
   windowControls(action: 'minimize' | 'maximize' | 'close'): Promise<void>
 
   checkUpdates(): Promise<void>

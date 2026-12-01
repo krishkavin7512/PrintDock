@@ -59,8 +59,8 @@ Maintenance and power settings go through the printer's own password-protected w
 | Screen | What you get |
 |---|---|
 | 🏠 **Home** | Live state, the four ink tanks with their lower-limit line, the maintenance-cartridge level, the paper loaded, pages waiting in the feeder, Wi-Fi strength, "Find my printer" (it beeps), and recent activity |
-| 📄 **Scan** | Saved profiles, feeder or glass, colour or B&W, 75–600 dpi, page review with rotate, crop, reorder, delete and copy-text, then save to any folder |
-| 🖨️ **Print** | Drag-and-drop PDFs, images, Word, Excel and PowerPoint; copies, page ranges, double-sided, colour, quality, paper size and type, borderless, fit; one-click presets and photo layouts |
+| 📄 **Scan** | Saved profiles, feeder or glass, colour or B&W, 75–600 dpi. Double-sided stacks in two passes with a 3D guide for putting the stack back; pages are paired, turned upright, put in order from their page numbers and cleared of blank sides automatically. Full-screen viewer, rotate, crop, reorder, reverse, delete and copy-text; unsaved scans survive a restart |
+| 🖨️ **Print** | Drag-and-drop PDFs, images, Word, Excel and PowerPoint; copies, page ranges, double-sided (with animated "one side / book / flip up" choices and a preview of your own pages turning), colour, quality, paper size and type, borderless, fit; one-click presets and photo layouts; a time estimate that learns from your real jobs |
 | 📋 **Jobs & history** | The printer's live queue from every device, with cancel; this PC's prints and scans, with reprint and show-in-folder |
 | 🔧 **Maintenance** | Nozzle check, cleaning, deep cleaning, print head alignment, roller cleaning and bottom plate cleaning, each walked through step by step and started only by your click; test page, a double-sided check, ink and waste-ink levels |
 | ⚙️ **Printer settings** | Switch on when you print, switch off after 15 min – 4 h idle, quiet mode; model, firmware, Wi-Fi signal and link quality, up-time, every paper size and type the printer supports |
@@ -196,7 +196,9 @@ git clone https://github.com/krishkavin7512/PrintDock.git
 cd PrintDock
 npm install           # also run "node node_modules/electron/install.js" if Electron's binary is missing
 npm run dev           # copies pdf.js assets, downloads the OCR models, starts the app
-npm test              # unit tests: IPP codec, PWG raster, eSCL, helpers
+npm test              # unit tests: IPP codec, PWG raster, eSCL, page order, time estimates, helpers
+node scripts/test-sheets.mjs                     # 5-sheet double-sided test print (2 sides upside down, 2 blank)
+node scripts/check-scan.mjs "<scanned PDF>"      # checks a scan of it: order, orientation, blanks
 $env:PRINTER = "192.168.1.14"; npx vitest run test/live.test.ts   # read-only checks against a real printer
 npm run dist          # Windows installer in release/
 ```

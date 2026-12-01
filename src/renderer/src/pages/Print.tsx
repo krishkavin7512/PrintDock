@@ -13,6 +13,8 @@ import { refreshTimings, useTimings } from '../lib/timings'
 import { DuplexPreview, SidesPicker } from '../animations'
 import { Viewer, type ViewerItem } from '../Viewer'
 
+const NO_PAGES: PageSource[] = []
+
 /** Jobs that have left this PC and are printing, followed until the printer says they're done. */
 interface Tracking { jobIds: number[]; done: number[]; started: number; estimate: number; state: string }
 import { cellsPerPage, layoutPages } from '../lib/layouts'
@@ -96,7 +98,8 @@ export function Print(): React.JSX.Element {
     return () => { cancel = true }
   }, [layoutId, docs, allImages])
 
-  const sources: PageSource[] = layoutPagesState ?? doc?.pages ?? []
+  // Must keep the same identity between renders: effects below depend on it.
+  const sources: PageSource[] = useMemo(() => layoutPagesState ?? doc?.pages ?? NO_PAGES, [layoutPagesState, doc])
   const faces = useMemo(() => {
     try { return planFaces(sources.length, opts) } catch { return null }
   }, [sources.length, opts])
@@ -112,7 +115,10 @@ export function Print(): React.JSX.Element {
       if (f === null) return Promise.resolve(null)
       if (docThumbs?.[f]) return Promise.resolve(docThumbs[f])
       return sources[f] ? sources[f].thumbnail(240).catch(() => null) : Promise.resolve(null)
-    })).then((t) => { if (live) setFaceThumbs(t) })
+    })).then((t) => {
+      // Only update when something changed, so this can never feed back into another render.
+      if (live) setFaceThumbs((cur) => (cur.length === t.length && cur.every((x, i) => x === t[i]) ? cur : t))
+    })
     return () => { live = false }
   }, [faces, sources, thumbs, doc?.id, layoutPagesState])
 

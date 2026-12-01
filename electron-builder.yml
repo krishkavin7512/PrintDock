@@ -1,0 +1,34 @@
+appId: in.kavinkrish.printdock
+productName: PrintDock
+copyright: Copyright © 2026 Kavin Krish
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: resources/tessdata
+    to: tessdata
+  - from: build/tray
+    to: tray
+asarUnpack:
+  - node_modules/tesseract.js/**
+  - node_modules/tesseract.js-core/**
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+  artifactName: PrintDock-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: PrintDock
+publish:
+  provider: github
+  owner: krishkavin7512
+  repo: PrintDock

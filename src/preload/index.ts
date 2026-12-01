@@ -45,6 +45,14 @@ const api = {
   openExternal: (url: string) => invoke('shell:open-external', url),
   openPrinterWebPage: (page?: string) => invoke('printer:open-web', page),
   openDriverMaintenance: () => invoke('printer:open-driver'),
+
+  printerLoginState: () => invoke('rui:state'),
+  printerLogin: (password: string, remember: boolean) => invoke('rui:login', password, remember),
+  printerLogout: () => invoke('rui:logout'),
+  deviceSettings: () => invoke('rui:settings'),
+  setDeviceSettings: (patch: unknown) => invoke('rui:set', patch),
+  runPrinterJob: (cgi: string) => invoke('rui:job', cgi),
+  cancelPrinterJob: () => invoke('rui:cancel'),
   windowControls: (action: string) => invoke('window:control', action),
 
   checkUpdates: () => invoke('update:check'),

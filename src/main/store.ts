@@ -135,3 +135,23 @@ export function currentUser(): string {
   // PRINTDOCK_DISPLAY_USER lets README screenshots show a plain name instead of the Windows account.
   return process.env.PRINTDOCK_DISPLAY_USER || process.env.USERNAME || process.env.USER || 'user'
 }
+
+/* ------------------------------------------------------------ printer login */
+
+/**
+ * Saved login for the printer's admin pages. `secret` is the password's
+ * SHA-256 (what the printer expects), encrypted with Windows DPAPI through
+ * Electron's safeStorage, so only this Windows user on this PC can use it.
+ * `fingerprint` pins the printer's self-signed HTTPS certificate.
+ */
+export interface PrinterLogin { host: string; secret: string; fingerprint: string }
+
+export function getPrinterLogin(): PrinterLogin | null {
+  const v = readJson<PrinterLogin | null>('printer-login.json', null)
+  return v && typeof v.host === 'string' ? v : null
+}
+
+export async function setPrinterLogin(v: PrinterLogin | null): Promise<void> {
+  if (v) await writeJson('printer-login.json', v)
+  else await fs.rm(file('printer-login.json'), { force: true })
+}

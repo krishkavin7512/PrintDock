@@ -42,13 +42,14 @@ Canon's own tools are split across five programs, need their drivers on every ma
 
 The printer itself already speaks open standards. It accepts print jobs over **IPP Everywhere**, scans over **eSCL** (the protocol behind AirScan and Mopria), and reports ink, paper and errors on request.
 PrintDock is a single app built directly on those, so every PC in the house gets the same scanner, printer and status screen with nothing else to install.
+Maintenance and power settings go through the printer's own password-protected web interface over HTTPS: PrintDock keeps only an encrypted hash of the password and pins the printer's certificate on first login.
 
 | | Job | How PrintDock does it |
 |:---:|---|---|
 | 📄 | **Scan** | eSCL jobs from the glass or the 35-sheet feeder, cleaned up and saved as searchable PDFs |
 | 🖨️ | **Print** | Renders every page itself at 600 dpi and sends PWG raster over IPP, double-sided and borderless included |
 | 💧 | **Watch** | Polls ink, waste-ink, paper and error states, and turns them into alerts on the PC and the phone |
-| 🔧 | **Look after** | Test page, maintenance guide, and a shortcut to Canon's head cleaning and alignment |
+| 🔧 | **Look after** | Nozzle check, cleaning, deep cleaning, head alignment, roller and bottom-plate cleaning run from the app, plus a test page |
 
 ---
 
@@ -61,8 +62,8 @@ PrintDock is a single app built directly on those, so every PC in the house gets
 | 📄 **Scan** | Saved profiles, feeder or glass, colour or B&W, 75–600 dpi, page review with rotate, crop, reorder, delete and copy-text, then save to any folder |
 | 🖨️ **Print** | Drag-and-drop PDFs, images, Word, Excel and PowerPoint; copies, page ranges, double-sided, colour, quality, paper size and type, borderless, fit; one-click presets and photo layouts |
 | 📋 **Jobs & history** | The printer's live queue from every device, with cancel; this PC's prints and scans, with reprint and show-in-folder |
-| 🔧 **Maintenance** | Test page, a double-sided check that prints one sheet, a step-by-step fix-it guide, ink and waste-ink levels |
-| ⚙️ **Printer settings** | Model, firmware, Wi-Fi signal and link quality, up-time, every paper size and type the printer supports |
+| 🔧 **Maintenance** | Nozzle check, cleaning, deep cleaning, print head alignment, roller cleaning and bottom plate cleaning, each walked through step by step and started only by your click; test page, a double-sided check, ink and waste-ink levels |
+| ⚙️ **Printer settings** | Switch on when you print, switch off after 15 min – 4 h idle, quiet mode; model, firmware, Wi-Fi signal and link quality, up-time, every paper size and type the printer supports |
 | 📊 **Usage & ink** | Pages printed (colour vs B&W) and scanned per month, and each ink's level over time, with a table view |
 | 🎛️ **App settings** | Printer address with automatic network search, theme, start with Windows, alerts, phone push, Home Assistant webhook, profiles and presets, auto-update |
 
@@ -232,5 +233,5 @@ test/        ipp  pwg  shared  live
 - [pdf.js](https://mozilla.github.io/pdf.js/) (Apache-2.0) renders PDFs; [pdf-lib](https://pdf-lib.js.org/) (MIT) writes them.
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) via [tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0); English and Tamil models from `tessdata_fast`, orientation model from `tessdata`.
 - [Electron](https://www.electronjs.org/), [electron-vite](https://electron-vite.org/), [React](https://react.dev/), [Lucide](https://lucide.dev/) icons, [bonjour-service](https://github.com/onlxltd/bonjour-service) for mDNS, [ntfy](https://ntfy.sh) for phone alerts.
-- Protocols: IPP/2.0 (RFC 8010/8011), PWG 5102.4 raster, eSCL.
+- Protocols: IPP/2.0 (RFC 8010/8011), PWG 5102.4 raster, eSCL, and the printer's own web interface for maintenance and settings.
 - Canon, PIXMA and MegaTank are trademarks of Canon Inc. PrintDock is an independent project and isn't affiliated with Canon.

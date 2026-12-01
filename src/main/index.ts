@@ -2,11 +2,14 @@ import { app, BrowserWindow, dialog, ipcMain, nativeImage, nativeTheme, shell, t
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { basename, extname, join } from 'node:path'
-import type { AppSettings, SaveScanRequest } from '@shared/types'
+import type { AppSettings, PrinterDeviceSettingsPatch, SaveScanRequest } from '@shared/types'
 import { PrinterMonitor } from './printer/monitor'
 import { cancelJob, getJobs, identify } from './printer/ipp-client'
 import { discoverPrinters } from './printer/discovery'
-import { getWebInfo, openDriverMaintenance, openPrinterWebPage } from './printer/rui'
+import {
+  cancelPrinterJob, closePrinterSession, getDeviceSettings, getWebInfo, openDriverMaintenance, openPrinterWebPage,
+  printerLogin, printerLoginState, printerLogout, runPrinterJob, setDeviceSettings
+} from './printer/rui'
 import { clearHistory, currentUser, getHistory, getInkSamples, getSettings, recordInk, updateSettings } from './store'
 import { deliver, evaluate, onNotificationClick } from './services/notify'
 import { cancelScan, saveScan, startScan, type StartScan } from './services/scan'
@@ -141,6 +144,15 @@ handle('printer:discover', () => discoverPrinters(4000))
 handle('printer:open-web', (_e, page?: string) => openPrinterWebPage(monitor.host, page))
 handle('printer:open-driver', () => openDriverMaintenance())
 
+// Printer admin pages: login, settings and maintenance. The password arrives once and only its hash is kept.
+handle('rui:state', () => printerLoginState(monitor.host))
+handle('rui:login', (_e, password: string, remember: boolean) => printerLogin(monitor.host, password, remember))
+handle('rui:logout', () => printerLogout(monitor.host))
+handle('rui:settings', () => getDeviceSettings(monitor.host))
+handle('rui:set', (_e, patch: PrinterDeviceSettingsPatch) => setDeviceSettings(monitor.host, patch))
+handle('rui:job', (_e, cgi: string) => runPrinterJob(monitor.host, cgi, (p) => send('printer-job', p)))
+handle('rui:cancel', () => cancelPrinterJob(monitor.host))
+
 handle('scan:start', (_e, args: StartScan) =>
   startScan(monitor.host, args, (p) => send('scan-progress', p), (p) => send('scan-page', p)))
 handle('scan:cancel', () => cancelScan())
@@ -232,7 +244,7 @@ app.on('second-instance', (_e, argv) => {
   if (files.length) send('open-files', files)
 })
 
-app.on('before-quit', () => { quitting = true })
+app.on('before-quit', () => { quitting = true; void closePrinterSession() })
 app.on('window-all-closed', () => { /* stay in the tray */ })
 
 /** PRINTDOCK_SELFTEST=<file>: checks that OCR and orientation detection load in a packaged build, then quits. */

@@ -195,23 +195,36 @@ export interface AppSettings {
 
 /* ------------------------------------------------------------- printer web UI */
 
-export interface PrinterSetting {
-  id: string
-  label: string
-  description: string
-  kind: 'toggle' | 'select' | 'action'
-  value?: string | boolean
-  options?: { value: string; label: string }[]
-  needsPassword: boolean
-  usesInk?: boolean
+/** Whether PrintDock holds a logged-in session with the printer's admin pages. */
+export interface PrinterLoginState {
+  loggedIn: boolean
+  /** A login is saved (encrypted for this Windows user) and is used automatically. */
+  remembered: boolean
+  /** Windows can encrypt a saved login on this PC. */
+  canRemember: boolean
+  error?: string
 }
 
-export interface MaintenanceAction {
-  id: 'nozzle-check' | 'cleaning' | 'deep-cleaning' | 'head-alignment' | 'roller-cleaning' | 'bottom-plate-cleaning' | 'identify'
-  label: string
-  description: string
-  usesInk: boolean
-  usesPaper: boolean
+/** Printer settings that live behind the admin password. */
+export interface PrinterDeviceSettings {
+  quietMode: boolean
+  /** Minutes of inactivity before the printer switches itself off; 0 = never. */
+  autoPowerOffMin: number
+  /** Switches on by itself when a print job arrives. */
+  autoPowerOn: boolean
+}
+
+export type PrinterDeviceSettingsPatch = Partial<PrinterDeviceSettings>
+
+export interface PrinterJobResult {
+  outcome: 'done' | 'error' | 'cancelled'
+  message?: string
+}
+
+export interface PrinterJobProgress {
+  cgi: string
+  state: 'starting' | 'running' | 'attention'
+  message?: string
 }
 
 /* ------------------------------------------------------------- IPC events */

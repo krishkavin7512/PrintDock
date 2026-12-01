@@ -1,5 +1,6 @@
 import type {
-  AppSettings, HistoryEntry, InkSample, PrinterCapabilities, PrinterStatus, PrintJobInfo,
+  AppSettings, HistoryEntry, InkSample, PrinterCapabilities, PrinterDeviceSettings, PrinterDeviceSettingsPatch,
+  PrinterJobProgress, PrinterJobResult, PrinterLoginState, PrinterStatus, PrintJobInfo,
   PrintOptions, SaveScanRequest, ScanProgress, UpdateState
 } from '../shared/types'
 import type { ScanColor, ScanSource } from '../shared/escl'
@@ -90,6 +91,15 @@ export interface PrintDockApi {
   openExternal(url: string): Promise<void>
   openPrinterWebPage(page?: string): Promise<void>
   openDriverMaintenance(): Promise<boolean>
+
+  /** Printer admin pages (behind the printer's password). */
+  printerLoginState(): Promise<PrinterLoginState>
+  printerLogin(password: string, remember: boolean): Promise<PrinterLoginState>
+  printerLogout(): Promise<PrinterLoginState>
+  deviceSettings(): Promise<PrinterDeviceSettings>
+  setDeviceSettings(patch: PrinterDeviceSettingsPatch): Promise<PrinterDeviceSettings>
+  runPrinterJob(cgi: string): Promise<PrinterJobResult>
+  cancelPrinterJob(): Promise<void>
   windowControls(action: 'minimize' | 'maximize' | 'close'): Promise<void>
 
   checkUpdates(): Promise<void>
@@ -104,6 +114,7 @@ export interface PrintDockApi {
   on(event: 'open-files', cb: (paths: string[]) => void): () => void
   on(event: 'update', cb: (u: UpdateState) => void): () => void
   on(event: 'history', cb: () => void): () => void
+  on(event: 'printer-job', cb: (p: PrinterJobProgress) => void): () => void
 }
 
 declare global {

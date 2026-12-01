@@ -127,36 +127,4 @@ export function DuplexPreview({ faces, sides }: PreviewProps): React.JSX.Element
 
 const n = (xs: unknown[]): number => xs.length
 
-/* ======================================================================
- * Scan flip step: how to put the stack back for the back sides.
- * The feeder drops pages face down with their top edge towards you, so
- * the stack is lifted out as it lies, turned round end to end (not turned
- * over) and put back with the top edge going in first.
- * ==================================================================== */
-
-export function FeederTurnAnimation({ sheets }: { sheets: number }): React.JSX.Element {
-  return (
-    <div className="ft-wrap">
-      <div className="ft-view" aria-hidden="true">
-        <div className="ft-scene">
-          <div className="ft-printer"><span>Printer</span></div>
-          <div className="ft-feeder"><span>Feeder</span></div>
-          <div className="ft-output"><span>Output slot</span></div>
-          <div className="ft-stack">
-            <div className="ft-sheet s3" />
-            <div className="ft-sheet s2" />
-            <div className="ft-sheet s1">
-              <span className="ft-back">Other sides up</span>
-              <span className="ft-top">▼ Top edge</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <ol className="ft-steps">
-        <li className="st1"><b>Lift the stack out as it lies.</b> Don't turn it over: the other sides are already facing up.</li>
-        <li className="st2"><b>Turn it around</b> so the top edge points into the feeder.</li>
-        <li className="st3"><b>Put all {sheets} sheet{sheets === 1 ? '' : 's'} back in the feeder</b>, then press Scan the other sides. Pages come out upright and in order either way.</li>
-      </ol>
-    </div>
-  )
-}
+export { FeederTurnAnimation } from './FeederGuide'

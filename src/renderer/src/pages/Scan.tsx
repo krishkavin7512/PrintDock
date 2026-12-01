@@ -27,7 +27,7 @@ async function looksLikeFrontsAgain(fronts: ScanImage[], backsReversed: ScanImag
   for (let i = 0; i < pairs; i++) {
     if (fronts[i].blank || backs[i].blank) continue
     compared++
-    if (sameSide(await fingerprint(fronts[i]), await fingerprint(backs[i])) > 0.85) same++
+    if (sameSide(await fingerprint(fronts[i]), await fingerprint(backs[i])) > 0.93) same++
   }
   return compared > 0 && same / compared >= 0.6
 }
@@ -166,11 +166,11 @@ export function Scan(): React.JSX.Element {
     return best
   }
 
-  const removeBlanks = (list: ScanImage[]): ScanImage[] => {
-    if (!cfg?.removeBlank || list.length < 2) return list
-    const kept = list.filter((p) => !p.blank)
-    if (kept.length < list.length) toast(`Removed ${list.length - kept.length} blank page${list.length - kept.length === 1 ? '' : 's'}`)
-    return kept
+  /** Blank pages are kept and marked; the user deletes them with one click. */
+  const noteBlanks = (list: ScanImage[]): ScanImage[] => {
+    const n = cfg?.removeBlank ? list.filter((p) => p.blank).length : 0
+    if (n) toast(`${n} page${n === 1 ? ' looks' : 's look'} blank. They're marked; delete them with “Delete blank pages”.`)
+    return list
   }
 
   async function startScan(backs: boolean, region?: Rect & { fromPreview?: boolean }): Promise<void> {
@@ -212,14 +212,14 @@ export function Scan(): React.JSX.Element {
           toast(`${fronts.length} fronts but ${got.length} backs: check the pages are in the right order`, 'crit')
         }
         // Pair fronts with backs (blanks still in place so nothing shifts), then let page numbers settle the order.
-        const merged = removeBlanks(await putInOrder(duplexCandidates(fronts, got)))
+        const merged = noteBlanks(await putInOrder(duplexCandidates(fronts, got)))
         setPages(merged)
         setFronts([])
         setPhase('idle')
         if (cfg.afterScan !== 'review' && merged.length) await save(cfg.afterScan === 'save-open', merged)
         return
       }
-      const list = removeBlanks(cfg.source === 'Feeder' && got.length > 1 ? await putInOrder([got, [...got].reverse()]) : got)
+      const list = noteBlanks(cfg.source === 'Feeder' && got.length > 1 ? await putInOrder([got, [...got].reverse()]) : got)
       setPages(list)
       setPhase('idle')
       if (cfg.afterScan !== 'review' && list.length) await save(cfg.afterScan === 'save-open', list)
@@ -354,7 +354,7 @@ export function Scan(): React.JSX.Element {
           </Field>
           <div className="stack" style={{ gap: 4 }}>
             <Toggle on={cfg.ocr && cfg.format === 'pdf'} disabled={cfg.format !== 'pdf'} onChange={(v) => set('ocr', v)} label="Searchable PDF (OCR)" hint="English and Tamil text becomes searchable and copyable" />
-            <Toggle on={cfg.removeBlank} onChange={(v) => set('removeBlank', v)} label="Remove blank pages" />
+            <Toggle on={cfg.removeBlank} onChange={(v) => set('removeBlank', v)} label="Spot blank pages" hint="Marks them so you can delete them in one click" />
             <Toggle on={cfg.autoStraighten} onChange={(v) => set('autoStraighten', v)} label="Straighten and turn pages upright" hint="Fixes crooked and upside-down pages" />
             <Toggle on={cfg.doubleSided && cfg.source === 'Feeder'} disabled={cfg.source !== 'Feeder'} onChange={(v) => set('doubleSided', v)} label="Double-sided pages" hint="Scans one side, then shows how to put the stack back for the other. Pages are put in order and turned upright automatically" />
           </div>
@@ -402,7 +402,7 @@ export function Scan(): React.JSX.Element {
               <FeederTurnAnimation sheets={fronts.length} />
               <div className="row">
                 <button className="btn primary" disabled={!status?.scanner?.adfLoaded} onClick={() => void startScan(true)}>Scan the other sides</button>
-                <button className="btn" onClick={() => { setPhase('idle'); setFronts([]); setFlipWarning(null); setPages((ps) => removeBlanks(ps)) }}>Skip, one side only</button>
+                <button className="btn" onClick={() => { setPhase('idle'); setFronts([]); setFlipWarning(null); setPages((ps) => noteBlanks(ps)) }}>Skip, one side only</button>
                 {!status?.scanner?.adfLoaded && <span className="small muted">Waiting for pages in the feeder…</span>}
               </div>
             </div>
@@ -413,6 +413,13 @@ export function Scan(): React.JSX.Element {
               <h2>{pages.length ? `${pages.length} page${pages.length === 1 ? '' : 's'}` : 'Scanned pages'}</h2>
               {pages.length > 0 && phase !== 'scanning' && (
                 <div className="row" style={{ gap: 4 }}>
+                  {cfg.removeBlank && phase === 'idle' && pages.some((p) => p.blank) && (
+                    <button className="btn danger" title="Delete every page marked Blank?" onClick={() => {
+                      const n = pages.filter((p) => p.blank).length
+                      setPages((ps) => ps.filter((p) => !p.blank))
+                      toast(`Deleted ${n} blank page${n === 1 ? '' : 's'}`)
+                    }}><Trash2 size={15} />Delete {pages.filter((p) => p.blank).length} blank page{pages.filter((p) => p.blank).length === 1 ? '' : 's'}?</button>
+                  )}
                   {pages.length > 1 && phase === 'idle' && (
                     <>
                       <button className="btn ghost" title="Read the page numbers and put the pages in order" disabled={busy} onClick={() => run(async () => {
@@ -440,7 +447,12 @@ export function Scan(): React.JSX.Element {
               <div className="thumbs">
                 {pages.map((p, i) => (
                   <div key={p.id} className="thumb">
-                    <div className="img" onClick={() => setViewing(i)} title="View full screen" style={{ cursor: 'zoom-in' }}><img src={p.thumb} alt={`Page ${i + 1}`} /><span className="n">{i + 1}</span>{p.blank && <span className="flag pill warn">Blank?</span>}</div>
+                    <div className="img" onClick={() => setViewing(i)} title="View full screen" style={{ cursor: 'zoom-in' }}><img src={p.thumb} alt={`Page ${i + 1}`} /><span className="n">{i + 1}</span>{p.blank && cfg.removeBlank && (
+                      <>
+                        <span className="flag pill warn">Blank?</span>
+                        <button className="thumb-del" title="Delete this blank page" onClick={(e) => { e.stopPropagation(); setPages((ps) => ps.filter((x) => x.id !== p.id)) }}><Trash2 size={15} /></button>
+                      </>
+                    )}</div>
                     <div className="tools">
                       <button className="btn ghost icon" title="Move left" onClick={() => move(i, -1)}><ArrowLeft size={15} /></button>
                       <button className="btn ghost icon" title="Rotate left" onClick={() => run(async () => replace(p.id, await rotate(p, -1)))}><RotateCcw size={15} /></button>

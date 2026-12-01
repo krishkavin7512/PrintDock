@@ -3,6 +3,7 @@ import { pageGeometry, parseMediaKeyword } from '@shared/media'
 import { parsePageRange } from '@shared/defaults'
 import type { PrintOptions } from '@shared/types'
 import { areaVsA4, type PrintShape } from '@shared/estimate'
+import { collateFaces } from '@shared/collate'
 import { placeContent, type PageSource } from './document'
 
 const DPI = 600 // the G4780 only accepts 600 dpi raster
@@ -59,7 +60,11 @@ export async function runPrint(input: PrintJobInput, onProgress: (p: PrintRunPro
   const size = parseMediaKeyword(o.media)
   if (!size) throw new Error(`Unknown paper size ${o.media}`)
   const g = pageGeometry(size, DPI)
-  const faces = planFaces(input.pages.length, o)
+  const planned = planFaces(input.pages.length, o)
+  const faces = collateFaces(planned, o.sides)
+  // For book-style double-sided printing the swapped sheet is also turned round, so the
+  // page on top has its top edge pointing out of the printer.
+  const turnRound = o.sides === 'two-sided-long-edge'
   const documentPages = new Set(faces.filter((f): f is number => f !== null)).size
   const token = await window.printdock.printBegin({
     jobName: input.jobName, options: o, rasterPages: faces.length, documentPages, source: input.source,
@@ -77,6 +82,7 @@ export async function runPrint(input: PrintJobInput, onProgress: (p: PrintRunPro
       const isBack = duplex && f % 2 === 1
       // "rotated" sheet-back: back faces of long-edge duplex are sent upside down.
       const rotated = isBack && input.sheetBack === 'rotated' && o.sides === 'two-sided-long-edge'
+      const drawRotated = rotated !== turnRound
       const enc = new PwgPageEncoder({
         widthPx: g.widthPx, heightPx: g.heightPx, dpi: DPI, color: o.color === 'color',
         duplex, tumble: o.sides === 'two-sided-short-edge', widthPt: g.widthPt, heightPt: g.heightPt,
@@ -90,7 +96,7 @@ export async function runPrint(input: PrintJobInput, onProgress: (p: PrintRunPro
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.fillStyle = '#ffffff'
         ctx.fillRect(0, 0, canvas.width, canvas.height)
-        if (src && box) await src.draw(ctx, box, y0, rotated)
+        if (src && box) await src.draw(ctx, box, y0, drawRotated)
         enc.pushRgbaRows(ctx.getImageData(0, 0, g.widthPx, rows).data, rows)
         for (const chunk of enc.takeChunks()) await window.printdock.printChunk(token, chunk)
         await new Promise((r) => setTimeout(r, 0)) // keep the window responsive

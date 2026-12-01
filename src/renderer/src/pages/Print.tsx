@@ -336,6 +336,7 @@ export function Print(): React.JSX.Element {
           </Field>
           <Toggle on={opts.borderless} onChange={(v) => set('borderless', v)} disabled={!caps?.marginsZero || !isPhotoPaper} label="Borderless" hint={isPhotoPaper ? 'Edge-to-edge on photo paper' : 'For photo paper sizes'} />
           {opts.sides !== 'one-sided' && <div className="notice small">Double-sided printing is automatic. Plain paper only: {mediaLabel(opts.media)}.</div>}
+          <span className="small muted">Comes out in order: page 1 on top, face up.</span>
           <div className="divider" />
           {rangeError && <div className="notice crit small">That page range isn't valid.</div>}
           <div className="row" style={{ justifyContent: 'space-between' }}>

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrintDock – your Canon PIXMA G4780, all in one app</title>
+<meta name="description" content="PrintDock is a free Windows app for the Canon PIXMA G4780: print, scan to searchable PDF, check ink and run maintenance from one window, with no Canon software needed.">
+<meta property="og:title" content="PrintDock">
+<meta property="og:description" content="Print, scan, ink and maintenance for the Canon PIXMA G4780, in one free Windows app.">
+<meta property="og:image" content="https://krishkavin7512.github.io/PrintDock/screenshots/home.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0f6f7d">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<style>
+  :root {
+    --bg: #f4f6f6; --surface: #ffffff; --surface-2: #eef2f2; --line: #dbe2e3;
+    --ink: #172227; --muted: #5b6a71; --accent: #0f6f7d; --accent-strong: #0b5562; --accent-soft: #dcf0f2; --on-accent: #ffffff;
+    --hero: linear-gradient(160deg, #0b4f5a 0%, #0f6f7d 55%, #13889a 100%);
+    --shadow: 0 1px 2px rgba(16, 32, 38, .06), 0 12px 32px rgba(16, 32, 38, .10);
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161a; --surface: #1a2025; --surface-2: #20282e; --line: #2b343b;
+      --ink: #e6ebee; --muted: #9aa7ae; --accent: #4cc0cf; --accent-strong: #7dd6e1; --accent-soft: #173238; --on-accent: #0c1a1e;
+      --hero: linear-gradient(160deg, #0a2f36 0%, #0c4752 55%, #0f5e6c 100%);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); }
+  img { max-width: 100%; display: block; }
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { font-family: var(--display); line-height: 1.15; margin: 0; }
+  h2 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -0.02em; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 640px; }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; }
+  .brand img { width: 30px; height: 30px; border-radius: 8px; }
+  nav .links { display: flex; gap: 22px; margin-left: auto; }
+  nav .links a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav .links a:hover { color: var(--ink); }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 12px; font-weight: 600; text-decoration: none; border: 1px solid transparent; transition: transform .15s, box-shadow .15s, background .15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: #ffffff; color: #0b4f5a; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+  .btn.ghost { color: #ffffff; border-color: rgba(255, 255, 255, .45); }
+  .btn.small { padding: 8px 14px; border-radius: 10px; font-size: 14px; background: var(--accent); color: var(--on-accent); }
+  .btn svg { width: 20px; height: 20px; }
+
+  /* hero */
+  .hero { background: var(--hero); color: #ffffff; padding: 84px 0 0; overflow: hidden; }
+  .hero .wrap { display: grid; gap: 48px; }
+  .hero-text { text-align: center; max-width: 820px; margin: 0 auto; }
+  .eyebrow { display: inline-block; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, .14); font-size: 13px; letter-spacing: .02em; margin-bottom: 18px; }
+  .hero h1 { font-size: clamp(38px, 6vw, 64px); letter-spacing: -0.03em; font-weight: 700; }
+  .hero p { font-size: clamp(17px, 2vw, 20px); color: rgba(255, 255, 255, .86); margin: 18px auto 30px; max-width: 680px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .meta { margin-top: 14px; font-size: 14px; color: rgba(255, 255, 255, .75); min-height: 22px; }
+  .shot { border-radius: 14px 14px 0 0; overflow: hidden; box-shadow: 0 -10px 60px rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .18); border-bottom: 0; max-width: 1000px; margin: 0 auto; }
+  .shot .bar { height: 30px; background: #1d252b; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+  .shot .bar i { width: 10px; height: 10px; border-radius: 50%; background: #3a454c; }
+
+  section { padding: 96px 0; }
+  .center { text-align: center; }
+  .center .lead { margin: 14px auto 0; }
+
+  /* features */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 48px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 26px; box-shadow: var(--shadow); }
+  .card .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 16px; }
+  .card .ic svg { width: 22px; height: 22px; }
+  .card h3 { font-size: 19px; margin-bottom: 8px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* tour */
+  .tour { display: grid; gap: 72px; margin-top: 56px; }
+  .row { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; }
+  .row.flip { grid-template-columns: 7fr 5fr; }
+  .row.flip .text { order: 2; }
+  .row h3 { font-size: 26px; margin-bottom: 12px; }
+  .row ul { padding-left: 20px; color: var(--muted); margin: 14px 0 0; }
+  .row li { margin: 6px 0; }
+  .frame { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--surface); }
+
+  /* how it works */
+  .band { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 40px; }
+  .points h3 { font-size: 18px; margin-bottom: 6px; }
+  .points p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* install */
+  .steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 40px; }
+  .step { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; position: relative; }
+  .step::before { counter-increment: s; content: counter(s); position: absolute; top: -14px; left: 22px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+  .step h3 { font-size: 17px; margin: 6px 0 6px; }
+  .step p { margin: 0; color: var(--muted); font-size: 15px; }
+  .req { margin-top: 28px; color: var(--muted); font-size: 15px; text-align: center; }
+  .download-box { margin: 44px auto 0; max-width: 560px; text-align: center; background: var(--hero); color: #fff; border-radius: 20px; padding: 34px 26px; box-shadow: var(--shadow); }
+  .download-box h3 { font-size: 24px; }
+  .download-box p { color: rgba(255, 255, 255, .8); margin: 8px 0 22px; }
+
+  /* faq */
+  .faq { max-width: 780px; margin: 40px auto 0; }
+  details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 22px; margin-bottom: 12px; }
+  summary { cursor: pointer; padding: 18px 0; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::after { content: "+"; color: var(--accent); font-size: 22px; line-height: 1; }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 0 0 18px; color: var(--muted); }
+
+  footer { padding: 40px 0 56px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer .wrap { display: grid; gap: 14px; }
+  footer .top { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  footer .top a { color: var(--muted); }
+  footer .fine { font-size: 13px; }
+
+  @media (max-width: 900px) {
+    nav .links { display: none; }
+    nav .btn.small { margin-left: auto; }
+    .grid, .points, .steps { grid-template-columns: 1fr; }
+    .row, .row.flip { grid-template-columns: 1fr; gap: 24px; }
+    .row.flip .text { order: 0; }
+    section { padding: 72px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/icon.png" alt="">PrintDock</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#tour">Tour</a>
+      <a href="#how">How it works</a>
+      <a href="#download">Download</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/krishkavin7512/PrintDock">GitHub</a>
+    </div>
+    <a class="btn small js-download" href="https://github.com/krishkavin7512/PrintDock/releases/latest">Download</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-text">
+      <span class="eyebrow">Free for Windows · Made for the Canon PIXMA G4780</span>
+      <h1>Your printer, all in one place.</h1>
+      <p>Print, scan to searchable PDF, check the ink and look after your PIXMA G4780 from one simple window. No Canon software, no drivers, nothing else to install.</p>
+      <div class="cta">
+        <a class="btn primary js-download" href="https://github.com/krishkavin7512/PrintDock/releases/latest">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.1H3zm0 13 7.5 1.1v-7H3zm8.5 1.3L21 21V12.6h-9.5zm0-15.5v7.3H21V3z"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn ghost" href="#tour">Take the tour</a>
+      </div>
+      <div class="meta" id="meta">Windows 10 and 11 · 64-bit</div>
+    </div>
+    <div class="shot"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/home.png" alt="PrintDock's home screen showing the printer status, four ink tanks and recent activity" width="1600" height="1002"></div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap center">
+    <h2>Everything your printer can do, without the clutter</h2>
+    <p class="lead">Canon's tools are spread across several programs. PrintDock puts printing, scanning, status and maintenance in one place, for everyone in the house.</p>
+    <div class="grid" style="text-align:left">
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg></div><h3>Scan to searchable PDF</h3><p>Feed a whole stack or use the glass. Double-sided stacks are paired, turned upright and put in order automatically, with English and Tamil text you can search.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg></div><h3>Print anything</h3><p>Drop in PDFs, photos, Word, Excel or PowerPoint. Double-sided with a live preview of your pages, photo layouts, presets, and pages that come out in order.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.7s-6 6.4-6 11.3a6 6 0 0 0 12 0c0-4.9-6-11.3-6-11.3z"/></svg></div><h3>Ink and status at a glance</h3><p>Live ink levels for all four tanks, the maintenance cartridge, paper and Wi-Fi signal, plus a clear message when something needs attention.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.8-.7-.7-2.8z"/></svg></div><h3>Maintenance built in</h3><p>Nozzle check, cleaning, deep cleaning, head alignment, roller and bottom-plate cleaning, each walked through step by step. Plus quiet mode and auto power.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></div><h3>Alerts that reach you</h3><p>Out of paper, low ink, job done or scan saved: on the desktop, on your phone through the free ntfy app, or into Home Assistant.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></div><h3>Made for the whole family</h3><p>Every Windows user gets their own scan folder, presets and history. Install it on every PC in the house; it keeps itself up to date.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="tour" class="band">
+  <div class="wrap">
+    <div class="center"><h2>A closer look</h2><p class="lead">Every screen is built around what you actually do with a home printer.</p></div>
+    <div class="tour">
+      <div class="row">
+        <div class="text"><h3>Scanning that sorts itself out</h3><p class="lead" style="font-size:16px">Put the stack in the feeder and press Scan. PrintDock does the tidying up.</p>
+          <ul><li>Double-sided stacks in two passes, with an animated guide for putting the stack back</li><li>Pages put in order from their page numbers and turned upright</li><li>Blank pages marked so you can delete them in one click</li><li>Saved automatically to the folder you choose, as a searchable PDF</li></ul></div>
+        <div class="frame"><img src="screenshots/scan.png" alt="The Scan screen with scan settings and scanned pages" loading="lazy" width="1600" height="1002"></div>
+      </div>
+      <div class="row flip">
+        <div class="text"><h3>Printing without surprises</h3><p class="lead" style="font-size:16px">See exactly how the pages will come out before you press Print.</p>
+          <ul><li>One side, book-style or flip-up, with your own pages animated</li><li>A time estimate that learns from your real print jobs</li><li>Photo layouts for passport photos, 4×6 prints and contact sheets</li><li>Jobs keep running while you do something else</li></ul></div>
+        <div class="frame"><img src="screenshots/print.png" alt="The Print screen with a document preview and print options" loading="lazy" width="1600" height="1002"></div>
+      </div>
+      <div class="row">
+        <div class="text"><h3>Look after the printer</h3><p class="lead" style="font-size:16px">Fix faded prints and paper problems without hunting through menus.</p>
+          <ul><li>Nozzle check, cleaning and alignment, each with clear steps</li><li>Ink and maintenance-cartridge levels with refill reminders</li><li>A test page and a double-sided check</li></ul></div>
+        <div class="frame"><img src="screenshots/maintenance.png" alt="The Maintenance screen with print-head tasks and ink levels" loading="lazy" width="1600" height="1002"></div>
+      </div>
+      <div class="row flip">
+        <div class="text"><h3>Know where the ink goes</h3><p class="lead" style="font-size:16px">Pages printed and scanned each month, and how every ink level has changed over time.</p></div>
+        <div class="frame"><img src="screenshots/stats.png" alt="The Usage and ink screen with monthly charts" loading="lazy" width="1600" height="1002"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap center">
+    <h2>How it works</h2>
+    <p class="lead">Your printer already speaks open standards. PrintDock talks to it directly over your home Wi-Fi.</p>
+    <div class="points" style="text-align:left">
+      <div><h3>No drivers needed</h3><p>Printing uses IPP Everywhere and scanning uses eSCL, the same standards phones and Macs use. Nothing from Canon has to be installed.</p></div>
+      <div><h3>Stays on your network</h3><p>Your documents go straight from your PC to the printer. Nothing is uploaded, and there is no account to create.</p></div>
+      <div><h3>Finds the printer by itself</h3><p>PrintDock finds the printer on the network and finds it again if its address changes after a power cut.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="band">
+  <div class="wrap center">
+    <h2>Get started in a minute</h2>
+    <div class="steps" style="text-align:left">
+      <div class="step"><h3>Download</h3><p>Get the installer for Windows below. It's free and about 140 MB.</p></div>
+      <div class="step"><h3>Install</h3><p>Run it and click through. If Windows SmartScreen says it doesn't recognise the app, choose <b>More info → Run anyway</b>.</p></div>
+      <div class="step"><h3>Print and scan</h3><p>Open PrintDock on the same Wi-Fi as your printer. It connects on its own; updates arrive automatically.</p></div>
+    </div>
+    <div class="download-box">
+      <h3>PrintDock for Windows</h3>
+      <p id="meta2">Windows 10 and 11 · 64-bit · free</p>
+      <a class="btn primary js-download" href="https://github.com/krishkavin7512/PrintDock/releases/latest">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.1H3zm0 13 7.5 1.1v-7H3zm8.5 1.3L21 21V12.6h-9.5zm0-15.5v7.3H21V3z"/></svg>
+        Download for Windows
+      </a>
+    </div>
+    <p class="req">Needs a Canon PIXMA G4780 (it reports itself as the G4080 series) on the same network, and Microsoft Office only for printing Word, Excel and PowerPoint files. <a href="https://github.com/krishkavin7512/PrintDock/releases">All versions and release notes</a></p>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="center"><h2>Questions</h2></div>
+    <div class="faq">
+      <details><summary>Is PrintDock free?</summary><p>Yes. It's free and open source under the MIT licence; the full source code is on GitHub.</p></details>
+      <details><summary>Which printers does it work with?</summary><p>It's made for and tested on the Canon PIXMA G4780 (G4080 series). Other printers that support IPP Everywhere and eSCL may print and scan, but the ink, maintenance and feeder features are built around this model.</p></details>
+      <details><summary>Why does Windows warn me when I install it?</summary><p>The installer isn't signed with a paid code-signing certificate, so SmartScreen doesn't recognise it yet. Choose More info → Run anyway. You can check the source and every release on GitHub.</p></details>
+      <details><summary>Can everyone in the family use it?</summary><p>Yes. Install it on each PC. Every Windows user gets their own settings, scan folder, presets and history, even on a shared computer.</p></details>
+      <details><summary>How do updates work?</summary><p>PrintDock checks for a new version when it starts, downloads it in the background and installs it the next time you close the app. You can also check from App settings.</p></details>
+      <details><summary>Does it send my documents anywhere?</summary><p>No. Printing and scanning go directly between your PC and the printer over your home network. Phone alerts are optional and only contain short messages such as "Out of paper".</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="top">
+      <a class="brand" href="#"><img src="assets/icon.png" alt="">PrintDock</a>
+      <a href="https://github.com/krishkavin7512/PrintDock">Source code</a>
+      <a href="https://github.com/krishkavin7512/PrintDock/releases">Release notes</a>
+      <a href="https://github.com/krishkavin7512/PrintDock/issues">Report a problem</a>
+      <a href="https://github.com/krishkavin7512/PrintDock/blob/main/LICENSE">MIT licence</a>
+    </div>
+    <div class="fine">© 2026 Kavin Krish. Canon and PIXMA are trademarks of Canon Inc. PrintDock is an independent project and is not affiliated with, endorsed by or supported by Canon.</div>
+  </div>
+</footer>
+
+<script>
+  // Point every download button straight at the newest installer, and show its version and size.
+  fetch('https://api.github.com/repos/krishkavin7512/PrintDock/releases/latest')
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((rel) => {
+      const exe = (rel.assets || []).find((a) => /\.exe$/i.test(a.name))
+      if (!exe) return
+      document.querySelectorAll('.js-download').forEach((a) => { a.href = exe.browser_download_url })
+      const version = String(rel.tag_name || '').replace(/^v/, '')
+      const size = Math.round(exe.size / 1048576)
+      const date = new Date(rel.published_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+      document.getElementById('meta').textContent = `Version ${version} · ${size} MB · Windows 10 and 11, 64-bit`
+      document.getElementById('meta2').textContent = `Version ${version}, released ${date} · ${size} MB · free`
+    })
+    .catch(() => { /* the links still go to the latest release page */ })
+</script>
+</body>
+</html>

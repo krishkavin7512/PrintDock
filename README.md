@@ -7,6 +7,8 @@
 ### One window for the family printer. *Scan, print, ink and upkeep for the Canon PIXMA G4780, over Wi-Fi.*
 
 **A Windows desktop app that talks straight to the printer with the open IPP and eSCL protocols, with no Canon software needed.**<br>
+
+🌐 **Website & download:** [krishkavin7512.github.io/PrintDock](https://krishkavin7512.github.io/PrintDock/)<br>
 It scans the feeder to one searchable PDF in English and Tamil, prints PDFs, photos and Office files at the printer's native 600 dpi, shows ink and waste-ink levels, and alerts the family's phones when something needs attention.
 
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron&logoColor=white)
